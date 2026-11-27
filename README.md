@@ -23,6 +23,13 @@ cd server && npm install && npm run build
 # Run client
 cd ../client && npm install && npm run dev -- London
 ```
+## Weather Data
+
+Weather information is retrieved using:
+
+Open-Meteo Geocoding API
+
+Open-Meteo Forecast API
 
 ## What it does
 
@@ -30,6 +37,3 @@ cd ../client && npm install && npm run dev -- London
 - Fetches live weather (temp, humidity, wind, condition)
 - Exposes it as an MCP tool callable by any MCP client
 
-## Debugging
-
-Launch config is in `.vscode/launch.json`. Run the client, then press `F5` → *Attach to Weather MCP Server*.
