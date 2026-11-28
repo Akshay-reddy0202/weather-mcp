@@ -81,10 +81,47 @@ async function main() {
       }
     }
 
+    const promptsResponse = await client.listPrompts();
+
+    console.log("\nAvailable MCP Prompts:");
+
+    for (const prompt of promptsResponse.prompts) {
+      console.log(`\nName: ${prompt.name}`);
+      console.log(`Title: ${prompt.title}`);
+      console.log(`Description: ${prompt.description}`);
+
+      console.log("Arguments:");
+
+      for (const argument of prompt.arguments ?? []) {
+        console.log(
+          `- ${argument.name}: ${argument.description ?? "No description"}`,
+        );
+
+        console.log(`  Required: ${argument.required ?? false}`);
+      }
+    }
+
+    const promptResult = await client.getPrompt({
+      name: "analyze_weather",
+      arguments: {
+        city: resourceCity,
+        forecast_days: "3",
+      },
+    });
+
+    console.log("\n Retrieved Prompt:");
+    for (const message of promptResult.messages) {
+      if (message.content.type === "text") {
+        console.log(message.content.text);
+      }
+    }
+
     const toolName = process.argv[2];
     const rawArguments = process.argv[3];
     if (!toolName || !rawArguments) {
-      console.error("Usage: npm run dev -- <tool-name> '<arguments-json>'");
+      console.error(
+        "Usage: npm start -- <tool-name> '<arguments-json>' <resource-city>'",
+      );
       return;
     }
 
