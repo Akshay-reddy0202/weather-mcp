@@ -23,7 +23,7 @@ export function registerWeatherTools(server: McpServer): void {
     {
       description: "Get the current weather for a city",
       inputSchema: z.object({
-        city: citySchema,
+        city: citySchema.describe("City name, e.g. London"),
       }),
       outputSchema: weatherOutputSchema,
     },
@@ -62,8 +62,14 @@ export function registerWeatherTools(server: McpServer): void {
     {
       description: "Get the daily weather forecast for a city",
       inputSchema: z.object({
-        city: citySchema,
-        days: z.number().int().min(1).max(7).default(3),
+        city: citySchema.describe("City name, e.g. London"),
+        days: z
+          .number()
+          .int()
+          .min(1)
+          .max(7)
+          .default(3)
+          .describe("Number of forecast days (1–7)"),
       }),
       outputSchema: forecastOutputSchema,
     },
@@ -100,7 +106,12 @@ export function registerWeatherTools(server: McpServer): void {
       description:
         "Search for cities by name and return matching locations with their country, region, latitude, and longitude.",
       inputSchema: z.object({
-        query: z.string().trim().min(2).max(100),
+        query: z
+          .string()
+          .trim()
+          .min(2)
+          .max(100)
+          .describe("City name to search for"),
       }),
       outputSchema: citySearchOutputSchema,
     },
