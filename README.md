@@ -4,7 +4,58 @@ A weather server and client built with the [Model Context Protocol](https://mode
 
 ## Stack
 
-TypeScript · Node.js · MCP SDK · Zod · Open-Meteo API · Google Gemini (`@google/genai`) · STDIO · Streamable HTTP
+TypeScript · Node.js · MCP SDK · Zod · Open-Meteo API · Google Gemini (`@google/genai`) · Vitest · STDIO · Streamable HTTP
+
+## Architecture
+
+```text
+                          User Input
+                              │
+        ┌─────────────────────┴─────────────────────┐
+        ▼                                           ▼
+  [ index.ts ]                                 [ ask.ts ]
+  (Direct Tool CLI)                            (/analyze, /city, /codes, exit)
+        │                                           │
+        │                         ┌─────────────────┼─────────────────┐
+        │                         ▼                 ▼                 ▼
+        │                   /city, /codes       /analyze        Weather Question
+        │                   (readResource)     (getPrompt)            │
+        │                         │                 └────────┬────────┘
+        │                         │                          ▼
+        │                         │                [ Multi-Turn History ]
+        │                         │                          │
+        │                         │                          ▼
+        │                         │                [ Gemini Agent Loop ] ◄──────────┐
+        │                         │                (gemini.agent.ts, max 5)         │
+        │                         │                          │                      │
+        │                         │               (Gemini Streaming API)            │
+        │                         │                          │                      │
+        │                         │              ┌───────────┴──────────┐           │
+        │                         │              ▼                      ▼           │
+        │                         │        [ Final Text ]       [ Function Call ]   │
+        │                         │              │                      │           │
+        │                         │          (to user)                  ▼           │
+        │                         │                            [ Tool Allowlist ]   │
+        │                         │                                     │           │
+        └─────────────────────────┴──────────────────┐                  │           │
+                                                     ▼                  ▼           │
+                                                [ MCP Client (HTTP / STDIO) ] ──────┘
+                                                              │         (functionResponse)
+                                                              ▼
+                                                [ Weather MCP Server (server.ts) ]
+                                                              │
+                        ┌─────────────────────────────────────┼──────────────────────────┐
+                        ▼                                     ▼                          ▼
+                [ Weather Tools ]                     [ MCP Resources ]          [ MCP Prompts ]
+                (get_current_weather,                 (weather-codes,            (analyze_weather)
+                 get_weather_forecast,                 cities/{city})
+                 search_city)                                 │
+                        │                                     │ (cities/{city})
+                        └──────────────────┬──────────────────┘
+                                           ▼
+                                  [ Open-Meteo APIs ]
+                                  (Geocoding & Forecast)
+```
 
 ## Structure
 
@@ -95,6 +146,21 @@ npm start -- search_city '{\"query\":\"Paris\"}'
 - **Prompt:** `analyze_weather`
 - **Transports:** STDIO (`index.ts`) and Streamable HTTP (`http.ts`)
 - **LLM Integration:** Gemini tool-calling loop with allowlist validation, max-round guard, and multi-turn chat history
+
+## Testing
+
+```powershell
+# Run server tests
+cd server
+npm test
+
+# Run client tests
+cd ..\client
+npm test
+
+# Watch mode (in either server/ or client/)
+npm run test:watch
+```
 
 ## Testing with MCP Inspector
 

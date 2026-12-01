@@ -3,6 +3,7 @@ import type { CallToolResult, Client } from "@modelcontextprotocol/client";
 import gemini from "./gemini.client.js";
 import { convertMcpToolsToGemini } from "./gemini.tools.js";
 
+const DEFAULT_MODEL = "gemini-2.5-flash-lite";
 const MAX_TOOL_ROUNDS = 5;
 
 function formatMcpContent(content: CallToolResult["content"]): string {
@@ -44,7 +45,7 @@ export async function askWeatherAgent(
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const stream = await gemini.models.generateContentStream({
-      model: "gemini-2.5-flash",
+      model: process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL,
       contents,
       config: {
         systemInstruction:
