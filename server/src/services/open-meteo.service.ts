@@ -6,6 +6,9 @@ import {
   ForecastData,
   CitySearchData,
   citySearchOutputSchema,
+  openMeteoGeocodingSchema,
+  openMeteoCurrentWeatherSchema,
+  openMeteoForecastSchema,
 } from "../schemas/weather.schema.js";
 
 export async function getLocationForCity(city: string): Promise<LocationData> {
@@ -14,13 +17,14 @@ export async function getLocationForCity(city: string): Promise<LocationData> {
   const geoResponse = await fetchWithInput(geoUrl);
 
   ensureOkResponse(geoResponse, "Location lookup");
-  const geoData = await geoResponse.json();
+  const rawGeoData: unknown = await geoResponse.json();
+  const parsedGeo = openMeteoGeocodingSchema.safeParse(rawGeoData);
 
-  if (geoData.results !== undefined && !Array.isArray(geoData.results)) {
+  if (!parsedGeo.success) {
     throw new Error("Unexpected response from geocoding API.");
   }
 
-  const place = geoData.results?.[0];
+  const place = parsedGeo.data.results?.[0];
 
   if (!place) {
     throw new Error(`No location found for ${city}.`);
@@ -42,12 +46,13 @@ export async function getWeatherForCity(city: string): Promise<WeatherData> {
 
   ensureOkResponse(weatherResponse, "Weather lookup");
 
-  const weatherData = await weatherResponse.json();
-  if (!weatherData.current || typeof weatherData.current !== "object") {
+  const rawWeatherData: unknown = await weatherResponse.json();
+  const parsedWeather = openMeteoCurrentWeatherSchema.safeParse(rawWeatherData);
+  if (!parsedWeather.success) {
     throw new Error("Unexpected response from the weather API.");
   }
 
-  const current = weatherData.current;
+  const current = parsedWeather.data.current;
 
   const condition =
     WEATHER_DESCRIPTIONS[current.weather_code] ?? "Unknown conditions";
@@ -91,19 +96,16 @@ export async function getForecastForCity(
 
   ensureOkResponse(forecastResponse, "Weather forecast lookup");
 
-  const forecastData = await forecastResponse.json();
+  const rawForecastData: unknown = await forecastResponse.json();
+  const parsedForecast = openMeteoForecastSchema.safeParse(rawForecastData);
 
-  if (
-    !forecastData.daily ||
-    typeof forecastData.daily !== "object" ||
-    !Array.isArray(forecastData.daily.time)
-  ) {
+  if (!parsedForecast.success) {
     throw new Error("Unexpected response from the forecast API.");
   }
 
-  const daily = forecastData.daily;
+  const daily = parsedForecast.data.daily;
 
-  const forecast = daily.time.map((date: string, index: number) => {
+  const forecast = daily.time.map((date, index) => {
     const weatherCode = daily.weather_code[index];
 
     return {

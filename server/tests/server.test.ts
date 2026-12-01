@@ -146,6 +146,12 @@ describe("Weather MCP server", () => {
         latitude: 51.50853,
         longitude: -0.12574,
       });
+
+      await expect(
+        ctx.request("resources/read", {
+          uri: "weather://cities/Invalid123",
+        }),
+      ).rejects.toThrow("Invalid city name:");
     } finally {
       await ctx.close();
     }

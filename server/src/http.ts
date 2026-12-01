@@ -38,7 +38,17 @@ const httpServer = createHttpServer(async (req, res) => {
   }
 
   try {
-    const body = await readRequestBody(req);
+    let body: unknown;
+    try {
+      body = await readRequestBody(req);
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        res.writeHead(400).end("Bad Request: Invalid JSON");
+        return;
+      }
+      throw error;
+    }
+
     const sessionId = req.headers["mcp-session-id"];
 
     let transport: NodeStreamableHTTPServerTransport | undefined;

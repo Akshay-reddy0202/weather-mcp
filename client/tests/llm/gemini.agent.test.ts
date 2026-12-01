@@ -253,4 +253,64 @@ describe("askWeatherAgent", () => {
     );
     expect(callTool).toHaveBeenCalledTimes(5);
   });
+
+  it("rolls back history when a turn fails", async () => {
+    generateContentStreamMock.mockRejectedValueOnce(new Error("Network error"));
+
+    const { client } = createMockMcpClient();
+    const history: Content[] = [
+      { role: "user", parts: [{ text: "Previous question" }] },
+      { role: "model", parts: [{ text: "Previous answer" }] },
+    ];
+
+    await expect(
+      askWeatherAgent(client, "New question", history),
+    ).rejects.toThrow("Network error");
+
+    expect(history).toHaveLength(2);
+  });
+
+  it("throws a friendly message on 429 rate-limit errors", async () => {
+    const rateLimitError = Object.assign(new Error("429 RESOURCE_EXHAUSTED"), {
+      status: 429,
+    });
+    generateContentStreamMock.mockRejectedValueOnce(rateLimitError);
+
+    const { client } = createMockMcpClient();
+    const history: Content[] = [];
+
+    await expect(
+      askWeatherAgent(client, "Weather?", history),
+    ).rejects.toThrow(
+      "Gemini API rate or daily quota limit reached (HTTP 429).",
+    );
+    expect(history).toHaveLength(0);
+  });
+
+  it("omits tools config when MCP server exposes no tools", async () => {
+    generateContentStreamMock.mockResolvedValueOnce(
+      makeStream([
+        {
+          text: "No tools available.",
+          candidates: [
+            { content: { parts: [{ text: "No tools available." }] } },
+          ],
+        },
+      ]),
+    );
+
+    const emptyClient = {
+      listTools: vi.fn().mockResolvedValue({ tools: [] }),
+      callTool: vi.fn(),
+    } as unknown as Client;
+
+    const answer = await askWeatherAgent(emptyClient, "Hi");
+
+    expect(answer).toBe("No tools available.");
+    expect(generateContentStreamMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({ tools: undefined }),
+      }),
+    );
+  });
 });

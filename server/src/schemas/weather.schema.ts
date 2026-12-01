@@ -76,3 +76,67 @@ export const citySearchOutputSchema = z.object({
 });
 
 export type CitySearchData = z.infer<typeof citySearchOutputSchema>;
+
+export const openMeteoGeocodingSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        name: z.string(),
+        country: z.string().default("Unknown"),
+        latitude: z.number(),
+        longitude: z.number(),
+      }),
+    )
+    .optional(),
+});
+
+export const openMeteoCurrentWeatherSchema = z.object({
+  current: z.object({
+    temperature_2m: z.number(),
+    relative_humidity_2m: z.number(),
+    apparent_temperature: z.number(),
+    is_day: z.number(),
+    precipitation: z.number(),
+    rain: z.number(),
+    showers: z.number(),
+    snowfall: z.number(),
+    weather_code: z.number(),
+    cloud_cover: z.number(),
+    pressure_msl: z.number(),
+    surface_pressure: z.number(),
+    wind_speed_10m: z.number(),
+    wind_direction_10m: z.number(),
+    wind_gusts_10m: z.number(),
+  }),
+});
+
+export const openMeteoForecastSchema = z
+  .object({
+    daily: z.object({
+      time: z.array(z.string()),
+      weather_code: z.array(z.number()),
+      temperature_2m_max: z.array(z.number()),
+      temperature_2m_min: z.array(z.number()),
+      precipitation_sum: z.array(z.number()),
+      precipitation_probability_max: z.array(z.number()),
+      wind_speed_10m_max: z.array(z.number()),
+      sunrise: z.array(z.string()),
+      sunset: z.array(z.string()),
+    }),
+  })
+  .refine(
+    ({ daily }) => {
+      const len = daily.time.length;
+      return (
+        daily.weather_code.length === len &&
+        daily.temperature_2m_max.length === len &&
+        daily.temperature_2m_min.length === len &&
+        daily.precipitation_sum.length === len &&
+        daily.precipitation_probability_max.length === len &&
+        daily.wind_speed_10m_max.length === len &&
+        daily.sunrise.length === len &&
+        daily.sunset.length === len
+      );
+    },
+    { message: "Mismatched daily forecast array lengths." },
+  );

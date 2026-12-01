@@ -62,26 +62,28 @@ TypeScript · Node.js · MCP SDK · Zod · Open-Meteo API · Google Gemini (`@go
 ```text
 weather-mcp/
 ├── server/
-│   └── src/
-│       ├── prompts/     # MCP prompt registrations
-│       ├── resources/   # MCP resource registrations
-│       ├── schemas/     # Zod input/output schemas
-│       ├── services/    # Open-Meteo API client logic
-│       ├── tools/       # MCP tool registrations
-│       ├── types/       # Shared TypeScript types
-│       ├── utils/       # HTTP, formatting, and error helpers
-│       ├── server.ts    # McpServer factory
-│       ├── index.ts     # STDIO server entrypoint
-│       └── http.ts      # Streamable HTTP server entrypoint
+│   ├── src/
+│   │   ├── prompts/     # MCP prompt registrations
+│   │   ├── resources/   # MCP resource registrations
+│   │   ├── schemas/     # Zod input/output schemas
+│   │   ├── services/    # Open-Meteo API client logic
+│   │   ├── tools/       # MCP tool registrations
+│   │   ├── types/       # Shared TypeScript types
+│   │   ├── utils/       # HTTP, formatting, and error helpers
+│   │   ├── server.ts    # McpServer factory
+│   │   ├── index.ts     # STDIO server entrypoint
+│   │   └── http.ts      # Stateful Streamable HTTP server entrypoint
+│   └── tests/           # Vitest unit & integration tests
 └── client/
-    ├── .env.example     # Environment variable template (GEMINI_API_KEY)
-    └── src/
-        ├── llm/
-        │   ├── gemini.client.ts  # GoogleGenAI client setup
-        │   ├── gemini.tools.ts   # MCP Tool -> Gemini FunctionDeclaration
-        │   └── gemini.agent.ts   # Gemini + MCP tool-calling agent loop
-        ├── index.ts     # Direct MCP tool CLI client
-        └── ask.ts       # Gemini AI weather assistant (one-shot & interactive chat)
+    ├── .env.example     # Environment variable template (GEMINI_API_KEY, GEMINI_MODEL)
+    ├── src/
+    │   ├── llm/
+    │   │   ├── gemini.client.ts  # GoogleGenAI client setup
+    │   │   ├── gemini.tools.ts   # MCP Tool -> Gemini FunctionDeclaration
+    │   │   └── gemini.agent.ts   # Gemini + MCP tool-calling agent loop
+    │   ├── index.ts     # Interactive MCP tool CLI client (Streamable HTTP)
+    │   └── ask.ts       # Gemini AI weather assistant (one-shot & interactive chat)
+    └── tests/           # Vitest unit tests for Gemini integration
 ```
 
 ## Setup & Installation
@@ -122,22 +124,18 @@ npm run ask
 npm run ask -- "Should I carry an umbrella in Mumbai for the next 3 days?"
 ```
 
-### 2. Direct MCP Tool CLI
+### 2. Interactive MCP Tool CLI (Streamable HTTP)
 
-From `client/` (in PowerShell):
+With the HTTP server running (`npm run dev:http`), start the interactive CLI from `client/`:
 
 ```powershell
-# Current weather
-npm start -- get_current_weather '{\"city\":\"London\"}'
-
-# Multi-day forecast (1–7 days)
-npm start -- get_weather_forecast '{\"city\":\"Tokyo\",\"days\":5}'
-
-# Search cities
-npm start -- search_city '{\"query\":\"Paris\"}'
+cd client
+npm start
 ```
 
-> Rebuild `server/` (`npm run build`) whenever you change server code for STDIO runs.
+It will prompt you for a city resource, render `analyze_weather`, and let you select tools and enter validated arguments interactively until you type `exit`.
+
+> Rebuild `server/` (`npm run build`) whenever you change server code for STDIO runs (`npm start` in `server/` or MCP Inspector).
 
 ## Features
 
@@ -158,8 +156,9 @@ npm test
 cd ..\client
 npm test
 
-# Watch mode (in either server/ or client/)
+# Watch mode / coverage (in either server/ or client/)
 npm run test:watch
+npm run test:coverage
 ```
 
 ## Testing with MCP Inspector

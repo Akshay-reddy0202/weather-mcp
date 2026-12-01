@@ -6,6 +6,21 @@ import { convertMcpToolsToGemini } from "./gemini.tools.js";
 const DEFAULT_MODEL = "gemini-2.5-flash-lite";
 const MAX_TOOL_ROUNDS = 5;
 
+function isRateLimitError(error: unknown): boolean {
+  if (typeof error === "object" && error !== null) {
+    if ("status" in error && (error as { status?: unknown }).status === 429) {
+      return true;
+    }
+  }
+  if (error instanceof Error) {
+    return (
+      error.message.includes("429") ||
+      error.message.includes("RESOURCE_EXHAUSTED")
+    );
+  }
+  return false;
+}
+
 function formatMcpContent(content: CallToolResult["content"]): string {
   return content
     .map((item) => {
@@ -38,21 +53,26 @@ export async function askWeatherAgent(
   const allowedToolNames = new Set(tools.map((tool) => tool.name));
   const functionDeclarations = convertMcpToolsToGemini(tools);
 
+  const startLength = contents.length;
   contents.push({
     role: "user",
     parts: [{ text: userQuestion }],
   });
 
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const stream = await gemini.models.generateContentStream({
-      model: process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL,
-      contents,
-      config: {
-        systemInstruction:
-          "You are a helpful weather assistant. Always use the provided weather tools to answer questions accurately.",
-        tools: [{ functionDeclarations }],
-      },
-    });
+  try {
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      const stream = await gemini.models.generateContentStream({
+        model: process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL,
+        contents,
+        config: {
+          systemInstruction:
+            "You are a helpful weather assistant. Always use the provided weather tools to answer questions accurately.",
+          tools:
+            functionDeclarations.length > 0
+              ? [{ functionDeclarations }]
+              : undefined,
+        },
+      });
 
     const modelParts: Part[] = [];
     const functionCalls: FunctionCall[] = [];
@@ -131,9 +151,18 @@ export async function askWeatherAgent(
       role: "user",
       parts: responseParts,
     });
-  }
+    }
 
-  throw new Error(
-    `Exceeded maximum tool-calling rounds (${MAX_TOOL_ROUNDS}) without a final response.`,
-  );
+    throw new Error(
+      `Exceeded maximum tool-calling rounds (${MAX_TOOL_ROUNDS}) without a final response.`,
+    );
+  } catch (error) {
+    contents.length = startLength;
+    if (isRateLimitError(error)) {
+      throw new Error(
+        "Gemini API rate or daily quota limit reached (HTTP 429). Wait for quota reset or switch GEMINI_MODEL in client/.env.",
+      );
+    }
+    throw error;
+  }
 }

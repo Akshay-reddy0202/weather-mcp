@@ -62,6 +62,26 @@ describe("getLocationForCity", () => {
       "No location found for Atlantis.",
     );
   });
+
+  it("defaults country to 'Unknown' when geocoding omits country", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          results: [
+            {
+              name: "Antarctica Station",
+              latitude: -75,
+              longitude: 0,
+            },
+          ],
+        }),
+      ),
+    );
+
+    const location = await getLocationForCity("Antarctica Station");
+    expect(location.country).toBe("Unknown");
+  });
 });
 
 describe("getWeatherForCity", () => {
@@ -287,6 +307,45 @@ describe("getForecastForCity", () => {
     );
 
     await expect(getForecastForCity("Paris", 3)).rejects.toThrow(
+      "Unexpected response from the forecast API.",
+    );
+  });
+
+  it("throws when forecast API returns mismatched daily array lengths", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse({
+            results: [
+              {
+                name: "Paris",
+                country: "France",
+                latitude: 48.85,
+                longitude: 2.34,
+              },
+            ],
+          }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse({
+            daily: {
+              time: ["2026-12-01", "2026-12-02"],
+              weather_code: [0],
+              temperature_2m_max: [12, 9],
+              temperature_2m_min: [5, 3],
+              precipitation_sum: [0, 3.4],
+              precipitation_probability_max: [10, 75],
+              wind_speed_10m_max: [14, 22],
+              sunrise: ["2026-12-01T08:22", "2026-12-02T08:23"],
+              sunset: ["2026-12-01T16:56", "2026-12-02T16:55"],
+            },
+          }),
+        ),
+    );
+
+    await expect(getForecastForCity("Paris", 2)).rejects.toThrow(
       "Unexpected response from the forecast API.",
     );
   });
