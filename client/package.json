@@ -6,6 +6,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "tsx src/index.ts",
+    "ask": "tsx --env-file=.env src/ask.ts",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
@@ -15,6 +16,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@modelcontextprotocol/client": "^2.4.0"
   },
   "devDependencies": {
