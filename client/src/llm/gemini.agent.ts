@@ -74,83 +74,83 @@ export async function askWeatherAgent(
         },
       });
 
-    const modelParts: Part[] = [];
-    const functionCalls: FunctionCall[] = [];
-    let fullText = "";
+      const modelParts: Part[] = [];
+      const functionCalls: FunctionCall[] = [];
+      let fullText = "";
 
-    for await (const chunk of stream) {
-      const chunkParts = chunk.candidates?.[0]?.content?.parts;
-      if (chunkParts) {
-        modelParts.push(...chunkParts);
+      for await (const chunk of stream) {
+        const chunkParts = chunk.candidates?.[0]?.content?.parts;
+        if (chunkParts) {
+          modelParts.push(...chunkParts);
+        }
+
+        if (chunk.functionCalls) {
+          functionCalls.push(...chunk.functionCalls);
+        }
+
+        if (chunk.text) {
+          fullText += chunk.text;
+          onTextChunk?.(chunk.text);
+        }
       }
 
-      if (chunk.functionCalls) {
-        functionCalls.push(...chunk.functionCalls);
+      if (modelParts.length > 0) {
+        contents.push({
+          role: "model",
+          parts: modelParts,
+        });
       }
 
-      if (chunk.text) {
-        fullText += chunk.text;
-        onTextChunk?.(chunk.text);
-      }
-    }
-
-    if (modelParts.length > 0) {
-      contents.push({
-        role: "model",
-        parts: modelParts,
-      });
-    }
-
-    if (functionCalls.length === 0) {
-      return fullText || "No response generated.";
-    }
-
-    const responseParts: Part[] = [];
-
-    for (const call of functionCalls) {
-      if (!call.name) {
-        throw new Error(
-          "Model returned a malformed function call without a tool name.",
-        );
+      if (functionCalls.length === 0) {
+        return fullText || "No response generated.";
       }
 
-      if (!allowedToolNames.has(call.name)) {
+      const responseParts: Part[] = [];
+
+      for (const call of functionCalls) {
+        if (!call.name) {
+          throw new Error(
+            "Model returned a malformed function call without a tool name.",
+          );
+        }
+
+        if (!allowedToolNames.has(call.name)) {
+          responseParts.push({
+            functionResponse: {
+              id: call.id,
+              name: call.name,
+              response: {
+                error: `Tool "${call.name}" is not available on this MCP server.`,
+              },
+            },
+          });
+          continue;
+        }
+
+        console.log(`→ Calling MCP tool: ${call.name}`, call.args);
+
+        const toolResult = await mcpClient.callTool({
+          name: call.name,
+          arguments: (call.args as Record<string, unknown>) ?? {},
+        });
+
+        const formattedOutput = formatMcpContent(toolResult.content);
+
         responseParts.push({
           functionResponse: {
             id: call.id,
             name: call.name,
-            response: {
-              error: `Tool "${call.name}" is not available on this MCP server.`,
-            },
+            response: toolResult.isError
+              ? { error: formattedOutput || "Tool execution failed" }
+              : { output: toolResult.structuredContent ?? formattedOutput },
           },
         });
-        continue;
       }
 
-      console.log(`→ Calling MCP tool: ${call.name}`, call.args);
-
-      const toolResult = await mcpClient.callTool({
-        name: call.name,
-        arguments: (call.args as Record<string, unknown>) ?? {},
+      contents.push({
+        role: "user",
+        parts: responseParts,
       });
-
-      const formattedOutput = formatMcpContent(toolResult.content);
-
-      responseParts.push({
-        functionResponse: {
-          id: call.id,
-          name: call.name,
-          response: toolResult.isError
-            ? { error: formattedOutput || "Tool execution failed" }
-            : { output: toolResult.structuredContent ?? formattedOutput },
-        },
-      });
-    }
-
-    contents.push({
-      role: "user",
-      parts: responseParts,
-    });
     }
 
     throw new Error(

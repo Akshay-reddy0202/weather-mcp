@@ -83,8 +83,11 @@ export const openMeteoGeocodingSchema = z.object({
       z.object({
         name: z.string(),
         country: z.string().default("Unknown"),
+        admin1: z.string().optional(),
         latitude: z.number(),
         longitude: z.number(),
+        timezone: z.string().optional(),
+        population: z.number().optional(),
       }),
     )
     .optional(),

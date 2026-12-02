@@ -393,4 +393,15 @@ describe("searchCities", () => {
     const data = await searchCities("NoSuchPlace");
     expect(data).toEqual({ results: [] });
   });
+
+  it("throws when search API returns an invalid results field", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse({ results: "bad-data" })),
+    );
+
+    await expect(searchCities("Mumbai")).rejects.toThrow(
+      "Unexpected response from geocoding API.",
+    );
+  });
 });

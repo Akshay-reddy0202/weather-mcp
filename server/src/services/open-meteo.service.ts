@@ -150,12 +150,17 @@ export async function searchCities(query: string): Promise<CitySearchData> {
 
   ensureOkResponse(response, "City search");
 
-  const data = await response.json();
+  const rawData: unknown = await response.json();
+  const parsedSearch = openMeteoGeocodingSchema.safeParse(rawData);
 
-  const results = Array.isArray(data.results) ? data.results : [];
+  if (!parsedSearch.success) {
+    throw new Error("Unexpected response from geocoding API.");
+  }
 
-  const citySearchResult = {
-    results: results.map((location: any) => ({
+  const results = parsedSearch.data.results ?? [];
+
+  const citySearchResult: CitySearchData = {
+    results: results.map((location) => ({
       name: location.name,
       country: location.country,
       admin1: location.admin1,
